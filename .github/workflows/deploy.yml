@@ -35,6 +35,8 @@ jobs:
         with:
           enablement: true
       - name: npm install, build, and test
+        env:
+          BASE_PATH: "/"
         run: |
           npm install
           npm run build
