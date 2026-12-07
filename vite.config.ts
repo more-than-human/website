@@ -8,6 +8,9 @@ import { defineConfig, type Plugin } from "vite";
  */
 const base = normalizeBase(process.env.BASE_PATH ?? "/website/");
 
+/** Public origin of the deployed site; Open Graph tags need absolute URLs. Override with SITE_ORIGIN. */
+const siteUrl = `${(process.env.SITE_ORIGIN ?? "https://tai.media.mit.edu").replace(/\/+$/, "")}${base}`;
+
 function normalizeBase(path: string): string {
   return `/${path.replace(/^\/+|\/+$/g, "")}/`.replace(/\/+/g, "/");
 }
@@ -37,11 +40,14 @@ function staticRoutes(): Plugin {
       for (const person of groups.flatMap((g) => g.members)) {
         const title = `${person.name} · Tangible AI Working Group`;
         const description = `${person.name}, ${person.role}, Tangible AI Working Group at the MIT Media Lab's Tangible Media Group.`;
+        const url = `${siteUrl}people/${person.id}/`;
         const html = shell
           .replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`)
           .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${escapeAttr(description)}$2`)
           .replace(/(<meta\s+property="og:title"\s+content=")[^"]*(")/, `$1${escapeAttr(title)}$2`)
-          .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, `$1${escapeAttr(description)}$2`);
+          .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, `$1${escapeAttr(description)}$2`)
+          .replace(/(<meta\s+property="og:url"\s+content=")[^"]*(")/, `$1${escapeAttr(url)}$2`)
+          .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${escapeAttr(url)}$2`);
         const file = resolve(dist, "people", person.id, "index.html");
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, html);
@@ -51,7 +57,15 @@ function staticRoutes(): Plugin {
   };
 }
 
+/** Fill %SITE_URL% in index.html with the absolute site URL (dev and build). */
+function siteUrlPlaceholder(): Plugin {
+  return {
+    name: "site-url",
+    transformIndexHtml: (html) => html.replaceAll("%SITE_URL%", siteUrl),
+  };
+}
+
 export default defineConfig({
   base,
-  plugins: [staticRoutes()],
+  plugins: [siteUrlPlaceholder(), staticRoutes()],
 });
